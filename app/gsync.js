@@ -18,6 +18,8 @@
     // Desligado por padrão: quem não ligar no Workspace continua exatamente como antes (só a área privada, mesma permissão).
     const isOn = () => { try { return localStorage.getItem(KEY) === '1'; } catch (e) { return false; } };
     const scopes = () => isOn() ? ['drive.appdata', 'drive.file', 'drive.readonly'].map(s => 'https://www.googleapis.com/auth/' + s).join(' ') : BASE;
+    // cada modo do Workspace (Pessoal, Trabalho, Estudo) tem os seus arquivos; veja modo.js
+    const fname = n => (typeof window !== 'undefined' && window.WSModo) ? window.WSModo.fileName(n) : n;
     const noScope = e => /insufficient.*scope|insufficientPermissions|ACCESS_TOKEN_SCOPE_INSUFFICIENT/i.test((e && e.message) || '');
     const lock = (name, fn) => (typeof navigator !== 'undefined' && navigator.locks && navigator.locks.request) ? navigator.locks.request(name, fn) : fn();
     async function list(gfetch, q, order) {
@@ -30,6 +32,7 @@
       return (j.files && j.files[0] && j.files[0].id) || null;
     }
     async function create(gfetch, name, parent, body, type) {
+      name = fname(name);
       const meta = { name, parents: [parent] };
       if (parent !== 'appDataFolder') meta.appProperties = { pdw: name };
       const form = new FormData();
@@ -49,6 +52,7 @@
     /* Onde está <name>. Devolve { id, parent, where }: id null = ainda não existe (crie com PDW.create em parent).
        where 'private' = conexão antiga, sem a permissão nova: segue na área privada. */
     async function locate(gfetch, name) {
+      name = fname(name);
       if (!isOn()) return { id: await privateId(gfetch, name), parent: 'appDataFolder', where: 'private' };
       let dir;
       try { dir = await folder(gfetch); }
@@ -69,7 +73,7 @@
        Sem a permissão de leitura ampla, a busca volta vazia e nada acontece. */
     async function inbox(gfetch, app, dir) {
       if (!isOn() || !dir || dir === 'appDataFolder') return null;
-      const name = app + '-claude.json', key = 'pdw-inbox-' + name;
+      const name = fname(app + '-claude.json'), key = 'pdw-inbox-' + name;
       try {
         const f = (await list(gfetch, "name='" + name + "' and '" + dir + "' in parents and trashed=false", 'modifiedTime desc'))[0];
         if (!f) return null;
