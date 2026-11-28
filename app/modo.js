@@ -15,6 +15,7 @@
   var get = S.getItem, set = S.setItem, del = S.removeItem, key = S.key, clear = S.clear;
   var lsLen = Object.getOwnPropertyDescriptor(S, 'length');
   var ls; try { ls = window.localStorage; } catch (e) { ls = null; }
+  var idbOpen0 = idb && idb.open, idbDrop0 = idb && idb.deleteDatabase, idbList0 = idb && idb.databases;
   var raw = ls ? get.call(ls, KEY) : null;
   var mode = MODES.indexOf(raw) > 0 ? raw : 'pessoal';
   var pre = mode === 'pessoal' ? '' : 'm~' + mode + '~';
@@ -58,7 +59,19 @@
     label: { pessoal: 'Pessoal', trabalho: 'Trabalho', estudo: 'Estudo' }[mode],
     /* "kanban-sync.json" -> "kanban-trabalho-sync.json"; "kanban-claude.json" -> "kanban-trabalho-claude.json". O do Workspace é um só. */
     fileName: function (name) { name = String(name); if (mode === 'pessoal' || /^workspace-/.test(name) || name.indexOf('-' + mode + '-') > 0) return name; return name.replace(/-(sync|claude)\.json$/, '-' + mode + '-$1.json'); },
-    set: function (m) { if (MODES.indexOf(m) < 0) return; if (ls) { if (m === 'pessoal') del.call(ls, KEY); else set.call(ls, KEY, m); } }
+    set: function (m) { if (MODES.indexOf(m) < 0) return; if (ls) { if (m === 'pessoal') del.call(ls, KEY); else set.call(ls, KEY, m); } },
+    /* Para a migração entre modos (no Workspace): nomes e acesso sem a separação automática. */
+    shared: shared,
+    lsName: function (k, m) { return m === 'pessoal' || shared(k) ? String(k) : 'm~' + m + '~' + k; },
+    idbName: function (n, m) { return m === 'pessoal' ? String(n) : n + '~' + m; },
+    fileFor: function (name, m) { name = String(name); return m === 'pessoal' || /^workspace-/.test(name) ? name : name.replace(/-(sync|claude)\.json$/, '-' + m + '-$1.json'); },
+    raw: {
+      get: function (k) { return get.call(ls, k); }, set: function (k, v) { return set.call(ls, k, v); }, del: function (k) { return del.call(ls, k); },
+      keys: function () { var out = [], n = lsLen.get.call(ls); for (var i = 0; i < n; i++) out.push(key.call(ls, i)); return out; },
+      open: function (n, v) { return v === undefined ? idbOpen0.call(idb, n) : idbOpen0.call(idb, n, v); },
+      drop: function (n) { return idbDrop0.call(idb, n); },
+      list: function () { return idbList0 ? idbList0.call(idb) : Promise.resolve(null); }
+    }
   };
   try { document.documentElement.dataset.wsModo = mode; } catch (e) {}
 })();
